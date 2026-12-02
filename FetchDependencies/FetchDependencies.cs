@@ -11,6 +11,7 @@ public class FetchDependencies
     private const string LatestReleaseUrlChinese =
         "https://api.github.com/repos/NewMoe-Technology/FFXIV_ACT_Plugin_CN/releases/latest";
     private const string ChinesePluginAssetName = "FFXIV_ACT_Plugin.zip";
+    private const string ChineseReleaseTagFile = "FFXIV_ACT_Plugin.release";
 
     private Version PluginVersion { get; }
     private string DependenciesDir { get; }
@@ -31,7 +32,7 @@ public class FetchDependencies
         var pluginPath = Path.Combine(DependenciesDir, "FFXIV_ACT_Plugin.dll");
         var release = GetLatestRelease();
 
-        if (IsCurrentVersion(pluginPath, release.Version))
+        if (IsCurrentVersion(pluginPath, release.Version, release.Tag))
             return;
 
         try
@@ -55,9 +56,12 @@ public class FetchDependencies
         patcher.MainPlugin();
         patcher.LogFilePlugin();
         patcher.MemoryPlugin();
+
+        if (IsChinese)
+            File.WriteAllText(Path.Combine(DependenciesDir, ChineseReleaseTagFile), release.Tag);
     }
 
-    private (Version Version, string DownloadUrl) GetLatestRelease()
+    private (Version Version, string DownloadUrl, string Tag) GetLatestRelease()
     {
         var releaseUrl = IsChinese ? LatestReleaseUrlChinese : LatestReleaseUrlGlobal;
         using var request = new HttpRequestMessage(HttpMethod.Get, releaseUrl);
@@ -84,10 +88,10 @@ public class FetchDependencies
         if (string.IsNullOrWhiteSpace(downloadUrl))
             throw new InvalidDataException("Could not find the FFXIV_ACT_Plugin ZIP in the latest GitHub release.");
 
-        return (releaseVersion, downloadUrl);
+        return (releaseVersion, downloadUrl, tagName!);
     }
 
-    private static bool IsCurrentVersion(string pluginPath, Version releaseVersion)
+    private bool IsCurrentVersion(string pluginPath, Version releaseVersion, string releaseTag)
     {
         if (!File.Exists(pluginPath))
             return false;
@@ -95,7 +99,12 @@ public class FetchDependencies
         try
         {
             using var plugin = new TargetAssembly(pluginPath);
-            return plugin.Version >= releaseVersion;
+            if (plugin.Version < releaseVersion)
+                return false;
+
+            // CN patches can reuse the same assembly version; compare the complete release tag.
+            var tagPath = Path.Combine(DependenciesDir, ChineseReleaseTagFile);
+            return !IsChinese || (File.Exists(tagPath) && File.ReadAllText(tagPath).Trim() == releaseTag);
         }
         catch
         {
