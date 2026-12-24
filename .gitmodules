@@ -3,4 +3,4 @@
 	url = https://github.com/lizvik/machina
 [submodule "OverlayPlugin.Core/resources/act-overlays"]
 	path = OverlayPlugin.Core/resources/act-overlays
-	url = https://github.com/tinnate/act-overlays
+	url = https://github.com/lizvik/act-overlays
